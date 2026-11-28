@@ -1,0 +1,190 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: digitalbook-postgres
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${DATABASE_USERNAME:-digitalbook}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-change-this-development-database-password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - digitalbook-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USERNAME:-digitalbook} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  eureka-server:
+    build:
+      context: ./digitalbook-eurekha-server
+    container_name: digitalbook-eureka
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:-Xms128m -Xmx512m}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+    ports:
+      - "8761:8761"
+    networks:
+      - digitalbook-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8761/actuator/health | grep -q 'UP'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  auth-service:
+    build:
+      context: ./digitalbook-auth-service
+    container_name: digitalbook-auth
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:-Xms128m -Xmx512m}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_SERVER_URL:-http://eureka-server:8761/eureka/}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/auth_db
+      SPRING_DATASOURCE_USERNAME: ${DATABASE_USERNAME:-digitalbook}
+      SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD:-change-this-development-database-password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-development-jwt-secret}
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - digitalbook-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8081/actuator/health | grep -q 'UP'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  content-service:
+    build:
+      context: ./digitalbook-content-service
+    container_name: digitalbook-content
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:-Xms128m -Xmx512m}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_SERVER_URL:-http://eureka-server:8761/eureka/}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/content_db
+      SPRING_DATASOURCE_USERNAME: ${DATABASE_USERNAME:-digitalbook}
+      SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD:-change-this-development-database-password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-development-jwt-secret}
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - digitalbook-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8082/actuator/health | grep -q 'UP'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  access-service:
+    build:
+      context: ./digitalbook-access-service
+    container_name: digitalbook-access
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:-Xms128m -Xmx512m}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_SERVER_URL:-http://eureka-server:8761/eureka/}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/access_db
+      SPRING_DATASOURCE_USERNAME: ${DATABASE_USERNAME:-digitalbook}
+      SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD:-change-this-development-database-password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-development-jwt-secret}
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - digitalbook-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8083/actuator/health | grep -q 'UP'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  usage-service:
+    build:
+      context: ./digitalbook-usage-service
+    container_name: digitalbook-usage
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:-Xms128m -Xmx512m}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_SERVER_URL:-http://eureka-server:8761/eureka/}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/usage_db
+      SPRING_DATASOURCE_USERNAME: ${DATABASE_USERNAME:-digitalbook}
+      SPRING_DATASOURCE_PASSWORD: ${DATABASE_PASSWORD:-change-this-development-database-password}
+      JWT_SECRET: ${JWT_SECRET:-change-this-development-jwt-secret}
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+    networks:
+      - digitalbook-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8084/actuator/health | grep -q 'UP'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: ./digitalbook-api-gateway
+    container_name: digitalbook-gateway
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:-Xms128m -Xmx512m}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: ${EUREKA_SERVER_URL:-http://eureka-server:8761/eureka/}
+      JWT_SECRET: ${JWT_SECRET:-change-this-development-jwt-secret}
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info
+    ports:
+      - "8080:8080"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      content-service:
+        condition: service_healthy
+      access-service:
+        condition: service_healthy
+      usage-service:
+        condition: service_healthy
+    networks:
+      - digitalbook-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/actuator/health | grep -q 'UP'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
+
+networks:
+  digitalbook-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

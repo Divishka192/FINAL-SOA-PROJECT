@@ -1,0 +1,12 @@
+.git
+.gitignore
+.idea
+.vscode
+**/target
+**/.classpath
+**/.project
+**/.settings
+**/*.log
+**/node_modules
+**/.env
+
